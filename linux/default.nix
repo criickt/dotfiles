@@ -1,4 +1,9 @@
-{ inputs, username, profile ? "admin", ... }:
+{
+  inputs,
+  username,
+  profile ? "admin",
+  ...
+}:
 let
   homeDirectory = "/home/${username}";
   lib = inputs.nixpkgs.lib;
@@ -7,14 +12,15 @@ let
     inherit system;
     overlays = [ ];
   };
-in inputs.home-manager.lib.homeManagerConfiguration {
+in
+inputs.home-manager.lib.homeManagerConfiguration {
   inherit pkgs;
 
-  extraSpecialArgs = {
-    inherit inputs;
-    inherit username;
-    inherit homeDirectory;
-  };
+  extraSpecialArgs = { inherit inputs username homeDirectory; };
 
-  modules = [ inputs.stylix.homeModules.stylix inputs.nix-index-database.homeModules.nix-index ./${profile}.nix ];
+  modules = [
+    inputs.stylix.homeModules.stylix
+    inputs.nix-index-database.homeModules.nix-index
+    ./${profile}.nix
+  ];
 }

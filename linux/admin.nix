@@ -10,13 +10,55 @@
 }:
 
 {
-  imports = [ ../dev/home.nix ../dev/gui.nix ];
+  imports = [
+    ../dev/home.nix
+    ../dev/gui.nix
+  ];
   targets.genericLinux.enable = true;
 
-  home.username = username;
-  home.homeDirectory = homeDirectory;
-  home.sessionVariables = {
-    SUDO_EDITOR = "$HOME/.nix-profile/bin/hx";
+  home = {
+    inherit username homeDirectory;
+    stateVersion = "25.05"; # Please read the comment before changing.
+    sessionVariables.SUDO_EDITOR = "${config.home.profileDirectory}/bin/hx";
+    file.".local/bin/zsh-cycle-jobs" = {
+      executable = true;
+      text = ''
+        #!/bin/sh
+        pid=$(cat /tmp/zsh_cycle_pid 2>/dev/null) || exit 0
+        echo $$ >| /tmp/zsh_cycle_token
+        tpgid=$(ps -o tpgid= -p "$pid" 2>/dev/null | tr -d ' ')
+        pgid=$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ')
+        [ -n "$tpgid" ] && [ "$tpgid" != "$pgid" ] && kill -TSTP -"$tpgid" 2>/dev/null
+        sleep 0.05
+        kill -USR1 "$pid" 2>/dev/null
+      '';
+    };
+    packages = with pkgs; [
+      brightnessctl
+      grim
+      hyprpicker
+      ripdrag
+      slurp
+      wl-screenrec
+      wl-clipboard
+      tor-browser
+      qbittorrent-enhanced
+
+      android-tools
+      binsider
+      bluetui
+      exiv2
+      go-chromecast
+      htop
+      libarchive
+      mediainfo
+      netcat
+      tesseract
+
+      inter
+      nerd-fonts.symbols-only
+      nerd-fonts.bigblue-terminal
+    ];
   };
 
   nixpkgs.config = {
@@ -24,6 +66,7 @@
     allowUnfreePredicate = (pkg: true);
     users.defaultUserShell = pkgs.zsh;
   };
+
   xdg =
     let
       browserTypes = [
@@ -64,49 +107,8 @@
         defaultApplications = makeDefaults "librewolf" browserTypes;
       };
     };
-  home.stateVersion = "25.05"; # Please read the comment before changing.
+
   fonts.fontconfig.enable = true;
-
-  home.file.".local/bin/zsh-cycle-jobs" = {
-    executable = true;
-    text = ''
-      #!/bin/sh
-      pid=$(cat /tmp/zsh_cycle_pid 2>/dev/null) || exit 0
-      echo $$ >| /tmp/zsh_cycle_token
-      tpgid=$(ps -o tpgid= -p "$pid" 2>/dev/null | tr -d ' ')
-      pgid=$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ')
-      [ -n "$tpgid" ] && [ "$tpgid" != "$pgid" ] && kill -TSTP -"$tpgid" 2>/dev/null
-      sleep 0.05
-      kill -USR1 "$pid" 2>/dev/null
-    '';
-  };
-
-  home.packages = with pkgs; [
-    brightnessctl
-    grim
-    hyprpicker
-    ripdrag
-    slurp
-    wl-screenrec
-    wl-clipboard
-    tor-browser
-    qbittorrent-enhanced
-
-    android-tools
-    binsider
-    bluetui
-    exiv2
-    go-chromecast
-    htop
-    libarchive
-    mediainfo
-    netcat
-    tesseract
-
-    inter
-    nerd-fonts.symbols-only
-    nerd-fonts.bigblue-terminal
-  ];
 
   wayland.windowManager.hyprland =
     let
@@ -127,8 +129,10 @@
       enable = true;
       configType = "hyprlang";
       package = pkgs.hyprland;
-      systemd.enableXdgAutostart = true;
-      systemd.variables = [ "--all" ];
+      systemd = {
+        enableXdgAutostart = true;
+        variables = [ "--all" ];
+      };
       plugins = [
         #pkgs.hyprlandPlugins.hyprwinwrap
         pkgs.hyprlandPlugins.hypr-dynamic-cursors
@@ -197,9 +201,7 @@
           blur.enabled = false;
           shadow.enabled = false;
         };
-        xwayland = {
-          force_zero_scaling = true;
-        };
+        xwayland.force_zero_scaling = true;
         windowrule = [
           "match:class clipse, float on"
           "match:class clipse, size 622 652"
@@ -261,15 +263,13 @@
       enable = true;
       systemctlPath = "/usr/bin/systemctl";
       startServices = "sd-switch";
-      paths = {
-        "kdbx-watch" = {
-          Install.WantedBy = [ "graphical-session.target" ];
-          Path = {
-            PathModified = "${KDBX_DIR}";
-            Unit = "keepassxc-sync.service";
-          };
-          Unit.Description = "Watch KeePassXC database for changes";
+      paths.kdbx-watch = {
+        Install.WantedBy = [ "graphical-session.target" ];
+        Path = {
+          PathModified = "${KDBX_DIR}";
+          Unit = "keepassxc-sync.service";
         };
+        Unit.Description = "Watch KeePassXC database for changes";
       };
       services = {
         keepassxc-autostart = {
@@ -359,9 +359,7 @@
     };
     ssh = {
       enable = true;
-      settings = {
-        "*".SetEnv = { TERM = "xterm"; };
-      };
+      settings."*".SetEnv.TERM = "xterm";
     };
     zsh = {
       initContent = ''
@@ -411,9 +409,7 @@
           add-zle-hook-widget line-init _check_cycle_flag
         fi
       '';
-      siteFunctions = {
-        dr = ''ripdrag -x -a -W 360 -H 160 "$@"'';
-      };
+      siteFunctions.dr = ''ripdrag -x -a -W 360 -H 160 "$@"'';
       shellAliases =
         let
           cpuMin = "4";
@@ -447,24 +443,20 @@
           '';
         };
     };
-    yazi = {
-      settings = {
-        keymap.mgr.prepend_keymap = [
-          {
-            run = ''shell 'ripdrag -x -a -W 360 -H 160 --no-click --target "$@" 2>/dev/null &' --confirm'';
-            on = [ "<A-d>" ];
-          }
-        ];
-        opener = {
-          img = [
-            {
-              run = ''exiv2 "$1"; echo "Press enter to exit"; read'';
-              block = true;
-              desc = "EXIF";
-            }
-          ];
-        };
-      };
+    yazi.settings = {
+      keymap.mgr.prepend_keymap = [
+        {
+          run = ''shell 'ripdrag -x -a -W 360 -H 160 --no-click --target "$@" 2>/dev/null &' --confirm'';
+          on = [ "<A-d>" ];
+        }
+      ];
+      opener.img = [
+        {
+          run = ''exiv2 "$1"; echo "Press enter to exit"; read'';
+          block = true;
+          desc = "EXIF";
+        }
+      ];
     };
     hyprlock = {
       # !! install from native package manager
@@ -479,9 +471,7 @@
           immediate_render = true;
         };
         animations.enabled = false;
-        background = {
-          color = "rgb(0, 0, 0)";
-        };
+        background.color = "rgb(0, 0, 0)";
         label = [
           {
             text = ''cmd[update:1000] echo "<b><big>$(date +"%H:%M")</big></b>"'';
@@ -526,96 +516,92 @@
     };
     waybar = {
       enable = true;
-      settings = {
-        mainBar = {
-          layer = "top";
-          height = 16;
-          modules-left = [ "hyprland/windowcount" ];
-          modules-center = [
-            "clock"
-            "battery"
+      settings.mainBar = {
+        layer = "top";
+        height = 16;
+        modules-left = [ "hyprland/windowcount" ];
+        modules-center = [
+          "clock"
+          "battery"
+        ];
+        modules-right = [ "group/right" ];
+        "hyprland/workspaces" = {
+          format = "{name}";
+          on-click = "activate";
+        };
+        clock.format-alt = "{:%H:%M}";
+        "group/right" = {
+          orientation = "inherit";
+          modules = [
+            "hyprland/language"
+            "backlight"
+            "network"
+            "bluetooth"
+            # "wireplumber"
+            "tray"
           ];
-          modules-right = [ "group/right" ];
-          "hyprland/workspaces" = {
-            "format" = "{name}";
-            "on-click" = "activate";
-          };
-          "clock" = {
-            "format-alt" = "{:%H:%M}";
-          };
-          "group/right" = {
-            "orientation" = "inherit";
-            "modules" = [
-              "hyprland/language"
-              "backlight"
-              "network"
-              "bluetooth"
-              # "wireplumber"
-              "tray"
-            ];
-          };
-          "battery" = {
-            "format" = "{capacity}%";
-            "format-charging" = "{capacity}%";
-            "format-icons" = [
-              "󰁺"
-              "󰁼"
-              "󰁾"
-              "󰂀"
-              "󰁹"
-            ];
-          };
-          "hyprland/language" = {
-            "format" = "{}";
-            "format-en" = "en";
-            "format-ru" = "ru";
-            position = "top";
-          };
-          "wireplumber" = {
-            "format" = "{percent} 󰕿";
-            "tooltip" = false;
-            "format-muted" = "󰖁";
-          };
-          "wireplumber#mic" = {
-            "format" = "{format_source}";
-            "format-source" = "";
-            "format-source-muted" = "";
-            "tooltip" = false;
-          };
-          "backlight" = {
-            "format" = "{icon}";
-            "format-icons" = [
-              ""
-              ""
-              ""
-              ""
-              ""
-              ""
-              ""
-              ""
-              ""
-              ""
-            ];
-          };
-          "network" = {
-            "format" = "{icon}";
-            "format-wifi" = "󰤨";
-            "format-ethernet" = "󰈁";
-            "format-disconnected" = "󰖪";
-            "format-linked" = "󰈁";
-            "tooltip" = false;
-          };
-          "bluetooth" = {
-            "format-on" = "";
-            "format-off" = "󰂲";
-            "format-disabled" = "";
-            "format-connected" = "";
-            "tooltip" = false;
-          };
-          "tray" = {
-            "icon-size" = 12;
-            "spacing" = 5;
-          };
+        };
+        battery = {
+          format = "{capacity}%";
+          format-charging = "{capacity}%";
+          format-icons = [
+            "󰁺"
+            "󰁼"
+            "󰁾"
+            "󰂀"
+            "󰁹"
+          ];
+        };
+        "hyprland/language" = {
+          format = "{}";
+          format-en = "en";
+          format-ru = "ru";
+          position = "top";
+        };
+        wireplumber = {
+          format = "{percent} 󰕿";
+          tooltip = false;
+          format-muted = "󰖁";
+        };
+        "wireplumber#mic" = {
+          format = "{format_source}";
+          format-source = "";
+          format-source-muted = "";
+          tooltip = false;
+        };
+        backlight = {
+          format = "{icon}";
+          format-icons = [
+            ""
+            ""
+            ""
+            ""
+            ""
+            ""
+            ""
+            ""
+            ""
+            ""
+          ];
+        };
+        network = {
+          format = "{icon}";
+          format-wifi = "󰤨";
+          format-ethernet = "󰈁";
+          format-disconnected = "󰖪";
+          format-linked = "󰈁";
+          tooltip = false;
+        };
+        bluetooth = {
+          format-on = "";
+          format-off = "󰂲";
+          format-disabled = "";
+          format-connected = "";
+          tooltip = false;
+        };
+        tray = {
+          icon-size = 12;
+          spacing = 5;
         };
       };
       style = ''
@@ -666,7 +652,8 @@
         }
       '';
     };
-    kitty.keybindings."alt+grave" = "launch --type=background ${homeDirectory}/.local/bin/zsh-cycle-jobs";
+    kitty.keybindings."alt+grave" =
+      "launch --type=background ${homeDirectory}/.local/bin/zsh-cycle-jobs";
     vscode = {
       enable = false;
       profiles.default.userSettings = {
@@ -686,9 +673,7 @@
         "dev.containers.dockerPath" = "podman";
         "files.trimFinalNewlines" = true;
         "files.insertFinalNewline" = true;
-        "terminal.integrated.env.linux" = {
-          GIT_EDITOR = "code\\ --wait";
-        };
+        "terminal.integrated.env.linux".GIT_EDITOR = "code\\ --wait";
         "terminal.integrated.commandsToSkipShell" = [ "workbench.action.toggleSidebarVisibility" ];
       };
     };
@@ -732,7 +717,6 @@
 
   stylix = {
     enable = true;
-    targets.kde.enable = false;
     image = pkgs.fetchurl {
       url = "https://images.unsplash.com/photo-1765707886539-6d57024ddc2f";
       hash = "sha256-5B+znuF1860cuLMn5eyob7ZGaSmlgTNATgb3A6xD87U=";
@@ -765,7 +749,10 @@
       };
     };
     polarity = "dark";
-    targets.helix.enable = false;
-    targets.hyprlock.enable = false;
+    targets = {
+      kde.enable = false;
+      helix.enable = false;
+      hyprlock.enable = false;
+    };
   };
 }

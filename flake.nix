@@ -1,6 +1,6 @@
 {
   inputs = {
-    nixpkgs.url = "nixpkgs/f45c6f04c2f013f004bf94e284e95d72898d9393";
+    nixpkgs.url = "nixpkgs/aa994752b26810444f71141fd14eb427c0748824";
     nix-darwin = {
       url = "github:nix-darwin/nix-darwin/master";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -33,7 +33,7 @@
       darwinUser = "admin";
     in
     {
-      darwinConfigurations."mac" = import ./darwin {
+      darwinConfigurations.mac = import ./darwin {
         inherit inputs;
         username = darwinUser;
       };

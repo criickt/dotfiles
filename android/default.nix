@@ -5,14 +5,15 @@ let
   system = "aarch64-linux";
   pkgs = import inputs.nixpkgs { inherit system; };
 
-in inputs.home-manager.lib.homeManagerConfiguration {
+in
+inputs.home-manager.lib.homeManagerConfiguration {
   inherit pkgs;
 
-  extraSpecialArgs = {
-    inherit inputs;
-    inherit username;
-    inherit homeDirectory;
-  };
+  extraSpecialArgs = { inherit inputs username homeDirectory; };
 
-  modules = [ inputs.stylix.homeModules.stylix inputs.nix-index-database.homeModules.nix-index ./home.nix ];
+  modules = [
+    inputs.stylix.homeModules.stylix
+    inputs.nix-index-database.homeModules.nix-index
+    ./home.nix
+  ];
 }

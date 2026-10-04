@@ -1,0 +1,64 @@
+--- a/kitty/child.py
++++ b/kitty/child.py
+@@ -732,9 +732,10 @@
+             if sid < 0:
+                 return []
+             ans: list[ProcessDesc] = []
++            wrapper_pid = self.pid if self.kitty_wrappers and self.root_pid != self.pid else None
+             for grp_id, pids in gmap.items():
+                 if grp_id != foreground_process_group_id and session_id(pids) == sid:
+-                    ans.extend(map(self.process_desc, pids))
++                    ans.extend(self.process_desc(p) for p in pids if p != wrapper_pid)
+             return ans
+         except Exception:
+             return []
+--- a/kitty/core_text.m
++++ b/kitty/core_text.m
+@@ -1251,10 +1251,13 @@
+     RAII_ALLOC(CTFontRef, fonts, NULL);
+     // The left edge of the ink of the resized glyphs, as positioned in the canvas
+     CGFloat resized_left = 0;
+-    if (!bold && !italic) {
++    {
+         for (unsigned i = 0; i < num_glyphs; i++) {
+             const CGRect box = buffers.boxes[i];
+             if (box.size.width <= 0) continue;
++            // A glyph whose advance is wider than its cells comes from a font of other proportions, always shrink it
++            const bool advance_fits = hb_positions[i].x_advance * scale <= canvas_width + 0.01;
++            if (advance_fits && (bold || italic)) continue;
+             // The width of the glyph in whole pixels, as rasterized, which is
+             // what the FreeType renderer uses
+             const CGFloat extra = ceil(box.origin.x + box.size.width) - floor(box.origin.x) - canvas_width;
+@@ -1266,7 +1269,7 @@
+             // a minimum of 2px, the same as in the FreeType renderer. Colored
+             // glyphs are always rescaled, as with FreeType.
+             // See https://github.com/kovidgoyal/kitty/issues/352
+-            if (!*was_colored && num_cells == 1 && (extra <= 2 || extra * 10 <= cell_width * 2)) continue;
++            if (advance_fits && !*was_colored && num_cells == 1 && (extra <= 2 || extra * 10 <= cell_width * 2)) continue;
+             if (!fonts) {
+                 fonts = calloc(num_glyphs, sizeof(fonts[0]));
+                 if (!fonts) fatal("Out of memory");
+@@ -1279,6 +1282,23 @@
+             resized_left = MIN(resized_left, buffers.positions[i].x + buffers.boxes[i].origin.x);
+         }
+     }
++    // Color glyphs and Nerd Font icons keep the main font's pt size whatever the cell height, so fit them vertically as well
++    RAII_CoreFoundation(CFStringRef, icon_font, !*was_colored && num_glyphs == 1 ? CTFontCopyPostScriptName(ct_font) : NULL);
++    if (*was_colored || (icon_font && CFStringHasPrefix(icon_font, CFSTR("SymbolsNF")))) {
++        if (buffers.boxes[0].size.height > cell_height) {
++            if (!fonts) {
++                fonts = calloc(num_glyphs, sizeof(fonts[0]));
++                if (!fonts) fatal("Out of memory");
++            }
++            CTFontRef prev = fonts[0], f = prev ? prev : ct_font;
++            fonts[0] = CTFontCreateCopyWithAttributes(f, CTFontGetSize(f) * cell_height / buffers.boxes[0].size.height, NULL, NULL);
++            if (!fonts[0]) fatal("Out of memory");
++            if (prev) CFRelease(prev);
++            CTFontGetBoundingRectsForGlyphs(fonts[0], kCTFontOrientationHorizontal, buffers.glyphs, buffers.boxes, 1);
++        }
++        const CGFloat top = buffers.boxes[0].origin.y + buffers.boxes[0].size.height, bottom = MAX(0, -buffers.boxes[0].origin.y);
++        if (top > baseline) baseline = MIN((unsigned int)ceil(top), cell_height - (unsigned int)ceil(bottom));
++    }
+     if (fonts) {
+         br = CGRectNull;
+         for (unsigned i = 0; i < num_glyphs; i++) {
