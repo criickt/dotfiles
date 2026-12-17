@@ -1,0 +1,182 @@
+# eva01, a Helix port of https://github.com/hachy/eva01.vim
+# Original author: hachy
+# License: MIT
+
+"attribute" = "constant"
+
+"type" = "type"
+"type.builtin" = "typedef"
+"type.parameter" = "specialkey"
+"type.enum.variant" = "constant"
+"constructor" = "special"
+
+"constant" = "constant"
+"constant.builtin" = "special"
+"constant.character" = "character"
+"constant.numeric" = "number"
+
+"string" = "string"
+"string.regexp" = "special"
+"string.special" = "special"
+"string.special.path" = "character"
+"string.special.symbol" = "identifier"
+"string.special.url" = { fg = "function", underline = { style = "line" } }
+
+"comment" = "comment"
+"comment.line.documentation" = "doc"
+"comment.block.documentation" = "doc"
+
+"variable" = "fg"
+"variable.builtin" = "special"
+"variable.parameter" = "identifier"
+"variable.other.member" = "identifier"
+"label" = "identifier"
+
+"punctuation" = "statement"
+"operator" = "statement"
+"keyword" = "statement"
+"keyword.control.exception" = "preproc"
+"keyword.directive" = "preproc"
+"keyword.storage.type" = "preproc"
+
+"function" = "function"
+"function.builtin" = "type"
+"function.macro" = "preproc"
+"function.special" = "preproc"
+
+"tag" = "statement"
+"namespace" = "typedef"
+"special" = "special"
+
+"markup.heading" = "title"
+"markup.list" = "statement"
+"markup.bold" = { modifiers = ["bold"] }
+"markup.italic" = { modifiers = ["italic"] }
+"markup.strikethrough" = { modifiers = ["crossed_out"] }
+"markup.link" = { fg = "function", underline = { style = "line" } }
+"markup.quote" = "string"
+"markup.raw" = "special"
+
+"diff.plus" = "function"
+"diff.minus" = "error"
+"diff.delta" = "diff_change"
+"diff.plus.gutter" = { fg = "function", modifiers = ["bold"] }
+"diff.minus.gutter" = { fg = "error", modifiers = ["bold"] }
+"diff.delta.gutter" = { fg = "gutter_change", modifiers = ["bold"] }
+
+"ui.background" = { fg = "border", bg = "bg" }
+"ui.text" = "fg"
+"ui.text.focus" = { bg = "visual", modifiers = ["bold"] }
+"ui.text.inactive" = "comment"
+"ui.text.directory" = "function"
+
+"ui.cursor" = { fg = "black", bg = "function" }
+"ui.cursor.primary" = { fg = "black", bg = "cursor" }
+"ui.cursor.match" = { fg = "white", bg = "matchparen", modifiers = ["bold"] }
+"ui.cursorline.primary" = { bg = "cursorline" }
+"ui.cursorcolumn.primary" = { bg = "cursorline" }
+
+"ui.selection" = { bg = "reference" }
+"ui.selection.primary" = { bg = "visual" }
+"ui.highlight" = { bg = "reference" }
+"ui.highlight.frameline" = { bg = "warning_bg" }
+"tabstop" = { bg = "reference" }
+
+"ui.gutter.selected" = { bg = "bg" }
+"ui.linenr" = "linenr"
+"ui.linenr.selected" = { fg = "linenr_selected", modifiers = ["bold"] }
+
+"ui.statusline" = { fg = "statement", bg = "black" }
+"ui.statusline.inactive" = { fg = "inactive", bg = "statusline_inactive_bg" }
+"ui.statusline.normal" = { fg = "black", bg = "statement", modifiers = ["bold"] }
+"ui.statusline.insert" = { fg = "black", bg = "cursor", modifiers = ["bold"] }
+"ui.statusline.select" = { fg = "black", bg = "special", modifiers = ["bold"] }
+"ui.statusline.separator" = "inactive"
+
+"ui.bufferline" = { fg = "comment", bg = "tabline_bg" }
+"ui.bufferline.active" = { fg = "statement", bg = "tabline_bg" }
+"ui.bufferline.background" = { bg = "bg" }
+
+"ui.window" = "split"
+"ui.popup" = { fg = "border", bg = "float_bg" }
+"ui.help" = { fg = "fg", bg = "float_bg" }
+"ui.menu" = { fg = "menu", bg = "menu_bg" }
+"ui.menu.selected" = { fg = "black", bg = "menu_selected", modifiers = ["bold"] }
+"ui.menu.scroll" = { fg = "menu_selected", bg = "menu_bg" }
+"ui.picker.header.column" = "comment"
+"ui.picker.header.column.active" = { fg = "border", modifiers = ["bold"] }
+
+"ui.virtual" = "nontext"
+"ui.virtual.ruler" = { bg = "split" }
+"ui.virtual.inlay-hint" = { fg = "inlay", bg = "inlay_bg" }
+"ui.virtual.jump-label" = { fg = "error", modifiers = ["bold"] }
+
+"ui.debug.breakpoint" = "error"
+"ui.debug.active" = "warning"
+
+"error" = { fg = "error", bg = "error_bg" }
+"warning" = { fg = "warning", bg = "warning_bg" }
+"info" = { fg = "info", bg = "info_bg" }
+"hint" = { fg = "hint", bg = "hint_bg" }
+
+"diagnostic.error" = { underline = { color = "error", style = "curl" } }
+"diagnostic.warning" = { underline = { color = "warning", style = "curl" } }
+"diagnostic.info" = { underline = { color = "info", style = "curl" } }
+"diagnostic.hint" = { underline = { color = "hint", style = "curl" } }
+"diagnostic.unnecessary" = "comment"
+"diagnostic.deprecated" = { modifiers = ["crossed_out"] }
+
+[palette]
+black = "#000000"
+white = "#ffffff"
+
+bg = "#000000"
+fg = "#bec7d1"
+float_bg = "#0b1507"
+border = "#9cda7c"
+menu = "#9cda7c"
+menu_bg = "#14260e"
+menu_selected = "#87ff5f"
+tabline_bg = "#18181f"
+statusline_inactive_bg = "#000000"
+inactive = "#535177"
+
+cursor = "#87ff5f"
+cursorline = "#262626"
+visual = "#535177"
+reference = "#42415f"
+matchparen = "#585858"
+linenr = "#4e4c78"
+linenr_selected = "#8784ad"
+split = "#875faf"
+nontext = "#6e4c28"
+inlay = "#6f879a"
+inlay_bg = "#1d2329"
+
+comment = "#8784ad"
+doc = "#a47154"
+constant = "#e39e74"
+special = "#e39e74"
+title = "#e39e74"
+string = "#cfa1ed"
+character = "#cfa1ed"
+number = "#dedc52"
+preproc = "#c25ae6"
+identifier = "#9dbee6"
+function = "#9cda7c"
+statement = "#a786ff"
+type = "#7ca8de"
+typedef = "#8589e6"
+specialkey = "#a587c3"
+
+diff_change = "#d787af"
+gutter_change = "#d99145"
+
+error = "#db6088"
+error_bg = "#2b1211"
+warning = "#d9d057"
+warning_bg = "#2b2a11"
+info = "#6cdde6"
+info_bg = "#162c2e"
+hint = "#6ce6a6"
+hint_bg = "#162e21"

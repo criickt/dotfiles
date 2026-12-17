@@ -356,7 +356,7 @@ in
 
         programs = {
           codex.enable = true;
-          helix.settings.theme = lib.mkForce "nyxvamp-obsidian";
+          helix.settings.theme = lib.mkForce "eva01";
           kitty = {
             settings = {
               macos_option_as_alt = "yes";

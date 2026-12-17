@@ -430,6 +430,7 @@ in
           select."A-tab" = ":buffer-next";
         };
       };
+      themes.eva01 = ./helix/eva01.toml;
       languages.language = [
         {
           name = "nix";
