@@ -83,6 +83,7 @@
 
   programs = {
     home-manager.enable = true;
+    criickt.helix.package = pkgs.helix;
     direnv.package = pkgs.direnv.overrideAttrs (_: {
       doCheck = false;
     });

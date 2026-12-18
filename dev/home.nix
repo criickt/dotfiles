@@ -34,7 +34,7 @@ let
       ''homeConfigurations."${hmName}".activationPackage'';
   hmSwitch =
     if isDarwin then
-      ''sudo darwin-rebuild switch --impure --flake "$HOME/.config/home-manager#${hmName}"''
+      ''darwin-rebuild switch --sudo --impure --flake "$HOME/.config/home-manager#${hmName}"''
     else
       ''NIXPKGS_ALLOW_UNFREE=1 home-manager switch --impure --flake "$HOME/.config/home-manager#${hmName}"'';
   claudeStatusLine = pkgs.writeShellScript "claude-statusline" ''
@@ -131,6 +131,7 @@ let
 in
 {
   imports = lib.optional (builtins.pathExists personalFile) personalFile ++ [
+    inputs.criickt-helix.homeModules.default
     (
       { config, ... }:
       {
@@ -396,7 +397,7 @@ in
         StrictHostKeyChecking = "accept-new";
       };
     };
-    helix = {
+    criickt.helix = {
       enable = true;
       defaultEditor = true;
       settings = {

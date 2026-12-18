@@ -60,7 +60,8 @@ in
 {
   _module.args.mpvSettings = mpvSettings;
 
-  xdg.configFile."kitty/shaders/crt.pipeline".text = "startgroup\n    shaders crt\nendgroup\n";
+  xdg.configFile."kitty/shaders/crt.pipeline".text =
+    "startgroup\n    animation_step 0\n    shaders crt\nendgroup\n";
 
   home.packages = [
     consoleet
@@ -104,7 +105,7 @@ in
       cursor_trail = 0;
       cursor_trail_decay = "0.07 0.15";
       wheel_scroll_multiplier = 5;
-      touch_scroll_multiplier = 5;
+      touch_scroll_multiplier = 2.5;
       custom_shaders = "crt";
     };
     keybindings =
