@@ -348,7 +348,7 @@
   };
 
   programs = {
-    helix.settings.theme = "nyxvamp-obsidian";
+    criickt.helix.settings.theme = "nyxvamp-obsidian";
     mpv = {
       enable = true;
       scripts = [ pkgs.mpvScripts.webtorrent-mpv-hook ];

@@ -42,7 +42,7 @@
   };
 
   programs = {
-    helix.settings.theme = lib.mkForce "nyxvamp-obsidian";
+    criickt.helix.settings.theme = lib.mkForce "nyxvamp-obsidian";
     zsh = {
       enable = true;
       initContent = lib.mkBefore ''
