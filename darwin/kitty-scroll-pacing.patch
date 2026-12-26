@@ -1,0 +1,220 @@
+--- a/kitty/cocoa_window.h
++++ b/kitty/cocoa_window.h
+@@ -72,3 +72,5 @@
+ void cocoa_set_dock_badge(const char *label);
+ void cocoa_clear_dock_badge_if_set(void);
+ bool cocoa_yield_reopen_to_other_instance(void);
++void cocoa_note_scroll_event(void *w);
++void cocoa_pace_scroll_frame(void);
+--- a/kitty/cocoa_window.m
++++ b/kitty/cocoa_window.m
+@@ -1150,8 +1150,176 @@
+         return Py_BuildValue(
+             "sss", lang_code ? [lang_code UTF8String] : "", country_code ? [country_code UTF8String] : "", identifier ? [identifier UTF8String] : "");
+     } // autoreleasepool
++}
++
++// Scroll frame pacing {{{
++// With sync_to_monitor disabled, a frame is handed to the window server as soon as the scroll event that caused it
++// has been processed. Scroll events arrive once per display refresh, at an offset from the refresh that stays the
++// same during a scroll but is different for every scroll. When that offset puts the hand-off right at the refresh,
++// where the window server's cut-off for the next frame is, a millisecond or two of ordinary jitter makes
++// successive frames land on either side of it: one refresh shows nothing new and the next one skips a frame, which
++// is seen as a stutter. To avoid that, the frames of such a scroll are held until shortly after the refresh and
++// then handed over exactly one refresh apart. Scrolls whose frames are handed over well away from the refresh are
++// not touched, and neither are frames that are not caused by scrolling.
++// Set the environment variable KITTY_DISABLE_SCROLL_PACING to turn this off.
++#include <CoreVideo/CVDisplayLink.h>
++#include <mach/mach_time.h>
++#include <math.h>
++#include <stdatomic.h>
++
++#pragma clang diagnostic push
++#pragma clang diagnostic ignored "-Wdeprecated-declarations"
++
++// A hand-off is safe from this fraction of the refresh period after a refresh
++#define PACER_SAFE_LO 0.21
++// until this fraction of it
++#define PACER_SAFE_HI 0.78
++// Frames drawn within this many seconds of a scroll event are scroll frames
++#define PACER_SCROLL_WINDOW 0.08
++// The display link is stopped after this many seconds without scrolling
++#define PACER_IDLE_TIMEOUT 3.0
++
++static struct {
++    CVDisplayLinkRef link;
++    CGDirectDisplayID display_id;
++    _Atomic uint64_t tick;         // host time of a display refresh, zero when not known
++    _Atomic uint64_t period;       // refresh period in host time units
++    _Atomic uint64_t last_scroll;  // host time of the last scroll event
++    _Atomic bool stop_queued;
++    uint64_t idle_units;
++    double seconds_per_unit;       // length of a host time unit
++    double started_at;             // when the display link was started, in seconds of host time
++    double last_release;           // when the previous scroll frame was handed over, in seconds of host time
++    bool locked, initialized, disabled;
++} pacer;
++
++static double
++pacer_seconds(uint64_t host_time) {
++    return (double)host_time * pacer.seconds_per_unit;
++}
++
++static void
++pacer_stop_if_idle(void) {
++    atomic_store(&pacer.stop_queued, false);
++    if (!pacer.link) return;
++    if (pacer_seconds(mach_absolute_time() - atomic_load(&pacer.last_scroll)) < PACER_IDLE_TIMEOUT) return;
++    CVDisplayLinkStop(pacer.link);
++    atomic_store(&pacer.tick, 0);
++}
++
++static CVReturn
++pacer_display_link_callback(
++    CVDisplayLinkRef link, const CVTimeStamp *now UNUSED, const CVTimeStamp *output, CVOptionFlags flags_in UNUSED, CVOptionFlags *flags_out UNUSED,
++    void *data UNUSED) {
++    double period = CVDisplayLinkGetActualOutputVideoRefreshPeriod(link);
++    if (period <= 0 && output->videoTimeScale > 0) period = (double)output->videoRefreshPeriod / (double)output->videoTimeScale;
++    if (period > 0) {
++        atomic_store(&pacer.period, (uint64_t)(period / pacer.seconds_per_unit));
++        atomic_store(&pacer.tick, output->hostTime);
++    }
++    if (mach_absolute_time() - atomic_load(&pacer.last_scroll) > pacer.idle_units && !atomic_exchange(&pacer.stop_queued, true)) {
++        dispatch_async(dispatch_get_main_queue(), ^{
++            pacer_stop_if_idle();
++        });
++    }
++    return kCVReturnSuccess;
++}
++
++void
++cocoa_note_scroll_event(void *w) {
++    if (!pacer.initialized) {
++        pacer.initialized = true;
++        mach_timebase_info_data_t tb;
++        mach_timebase_info(&tb);
++        pacer.seconds_per_unit = (double)tb.numer / (double)tb.denom / 1e9;
++        pacer.idle_units = (uint64_t)(PACER_IDLE_TIMEOUT / pacer.seconds_per_unit);
++        pacer.disabled = getenv("KITTY_DISABLE_SCROLL_PACING") != NULL;
++    }
++    if (pacer.disabled) return;
++    const uint64_t now = mach_absolute_time();
++    atomic_store(&pacer.last_scroll, now);
++    if (pacer.link && CVDisplayLinkIsRunning(pacer.link)) {
++        // A display link that is running but reports nothing is stuck, which can happen after sleep
++        if (atomic_load(&pacer.tick) || pacer_seconds(now) - pacer.started_at < 1.0) return;
++        CVDisplayLinkStop(pacer.link);
++        CVDisplayLinkRelease(pacer.link);
++        pacer.link = NULL;
++    }
++    NSWindow *window = (NSWindow *)w;
++    NSNumber *screen_number = [[[window screen] deviceDescription] objectForKey:@"NSScreenNumber"];
++    const CGDirectDisplayID display_id = screen_number ? [screen_number unsignedIntValue] : CGMainDisplayID();
++    if (pacer.link && display_id != pacer.display_id) {
++        CVDisplayLinkRelease(pacer.link);
++        pacer.link = NULL;
++    }
++    if (!pacer.link) {
++        if (CVDisplayLinkCreateWithCGDisplay(display_id, &pacer.link) != kCVReturnSuccess || !pacer.link) {
++            pacer.link = NULL;
++            return;
++        }
++        pacer.display_id = display_id;
++        CVDisplayLinkSetOutputCallback(pacer.link, &pacer_display_link_callback, NULL);
++    }
++    atomic_store(&pacer.tick, 0);
++    pacer.started_at = pacer_seconds(now);
++    CVDisplayLinkStart(pacer.link);
+ }
+ 
++void
++cocoa_pace_scroll_frame(void) {
++    if (!pacer.initialized || pacer.disabled) return;
++    const uint64_t tick = atomic_load(&pacer.tick), period_units = atomic_load(&pacer.period);
++    if (!tick || !period_units) {
++        pacer.last_release = 0;
++        pacer.locked = false;
++        return;
++    }
++    const double period = pacer_seconds(period_units), tick_at = pacer_seconds(tick);
++    for (;;) {
++        const double t = pacer_seconds(mach_absolute_time());
++        double target;
++        if (t - pacer_seconds(atomic_load(&pacer.last_scroll)) > PACER_SCROLL_WINDOW) {
++            pacer.last_release = 0;
++            pacer.locked = false;
++            return;
++        }
++        // More than a couple of refreshes since the previous frame means a new scroll
++        if (!(pacer.last_release > 0 && t - pacer.last_release < 2.5 * period)) pacer.locked = false;
++        if (!pacer.locked) {
++            double phase = fmod(t - tick_at, period);
++            if (phase < 0) phase += period;
++            if (phase >= PACER_SAFE_LO * period && phase <= PACER_SAFE_HI * period) {
++                pacer.last_release = t;
++                return;
++            }
++            // Too close to the refresh: hold this frame until shortly after the refresh and lock the rest of
++            // the scroll to that moment
++            target = t + PACER_SAFE_LO * period - phase;
++            if (phase > PACER_SAFE_HI * period) target += period;
++            pacer.locked = true;
++        } else {
++            // Two scroll events arrived in the same refresh, let the second frame replace the first right away
++            if (t - pacer.last_release < 0.45 * period) return;
++            target = pacer.last_release + period;
++            if (t > target) {
++                if (t < target + 0.5 * period) {
++                    // A little late for its slot: hand it over now but keep the schedule
++                    pacer.last_release = target;
++                    return;
++                }
++                pacer.locked = false;
++                pacer.last_release = 0;
++                continue;
++            }
++        }
++        mach_wait_until((uint64_t)(target / pacer.seconds_per_unit));
++        pacer.last_release = target;
++        return;
++    }
++}
++#pragma clang diagnostic pop
++// }}}
++
+ monotonic_t
+ cocoa_cursor_blink_interval(void) {
+     @autoreleasepool {
+--- a/kitty/glfw.c
++++ b/kitty/glfw.c
+@@ -734,6 +734,9 @@
+     monotonic_t now = monotonic();
+     if (OPT(mouse_hide.scroll_unhide)) cursor_active_callback(now);
+     global_state.callback_os_window->last_mouse_activity_at = now;
++#ifdef __APPLE__
++    if (!OPT(sync_to_monitor)) cocoa_note_scroll_event(glfwGetCocoaWindow(w));
++#endif
+     if (is_window_ready_for_callbacks()) scroll_event(ev);
+     request_tick_callback();
+     global_state.callback_os_window = NULL;
+@@ -3316,6 +3319,9 @@
+ void
+ swap_window_buffers(OSWindow *os_window) {
+     if (glfwAreSwapsAllowed(os_window->handle)) {
++#ifdef __APPLE__
++        if (!OPT(sync_to_monitor)) cocoa_pace_scroll_frame();
++#endif
+         glfwSwapBuffers(os_window->handle);
+         os_window->keep_rendering_till_swap = 0;
+     }
+--- a/setup.py
++++ b/setup.py
+@@ -791,6 +791,8 @@
+             'IOKit',
+             '-framework',
+             'Security',
++            '-framework',
++            'CoreVideo',
+         ]
+         test_program_src = """#include <UserNotifications/UserNotifications.h>
+         int main(void) { return 0; }\n"""

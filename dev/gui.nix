@@ -75,7 +75,12 @@ in
         (old.NIX_CFLAGS_COMPILE or "")
         + (if isDarwin then " -mcpu=native -mtune=native" else " -march=native -mtune=native");
       patches =
-        (old.patches or [ ]) ++ [ ./kitty.patch ] ++ lib.optional isDarwin ../darwin/kitty-darwin.patch;
+        (old.patches or [ ])
+        ++ [ ./kitty.patch ]
+        ++ lib.optionals isDarwin [
+          ../darwin/kitty-darwin.patch
+          ../darwin/kitty-scroll-pacing.patch
+        ];
     });
     shellIntegration.enableZshIntegration = true;
     extraConfig = lib.mkIf (config.stylix.enable or false) (
