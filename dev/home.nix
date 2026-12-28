@@ -498,6 +498,37 @@ in
         		" ",
         	}
         end, 500, Status.RIGHT)
+
+        local durations = {}
+
+        local function fmt_duration(s)
+        	s = (s + 0.5) // 1
+        	local d = s < 3600 and 1 or 60
+        	local f = d == 1 and "%dm%ds" or s < 360000 and "%dh%dm" or "%dh"
+        	return (f:format(s // 60 // d, s // d % 60):gsub("%f[%d]0%a", ""))
+        end
+
+        ps.sub("video-duration", ui.render)
+
+        Status:children_add(function()
+        	local h = cx.active.current.hovered
+        	if not (h and (h:mime() or ""):find("^video/")) then
+        		return ""
+        	end
+
+        	local path, stamp = tostring(h.path), h.cha.len .. "/" .. (h.cha.mtime or 0)
+        	local p = durations[path]
+        	if not p or p.stamp ~= stamp then
+        		p = { stamp = stamp, text = "" }
+        		durations[path] = p
+        		ya.async(function()
+        			local o = Command("ffprobe"):arg({ "-show_entries", "format=duration", path }):output()
+        			p.text = fmt_duration(tonumber(o and o.stdout:match("duration=([%d.]+)")) or 0)
+        			ps.pub("video-duration", true)
+        		end)
+        	end
+        	return ui.Span(p.text):fg("blue")
+        end, 2500, Status.LEFT)
       '';
     };
     zsh = {
