@@ -35,7 +35,7 @@
 +// A hand-off is safe from this fraction of the refresh period after a refresh
 +#define PACER_SAFE_LO 0.21
 +// until this fraction of it
-+#define PACER_SAFE_HI 0.78
++#define PACER_SAFE_HI 0.65
 +// Frames drawn within this many seconds of a scroll event are scroll frames
 +#define PACER_SCROLL_WINDOW 0.08
 +// The display link is stopped after this many seconds without scrolling
